@@ -1,7 +1,7 @@
-import 'package:flutter/gestures.dart'; // Tambahkan import ini untuk TapGestureRecognizer
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:wisata_candi_virlianyjessicaputri/providers/auth_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:encrypt/encrypt.dart' as encrypt;
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -17,18 +17,89 @@ class _SignInScreenState extends State<SignInScreen> {
   String _errorText = '';
   bool _obscurePassword = true;
 
-  void _signIn() {
-    final String username = _usernameController.text.trim();
-    final String password = _passwordController.text.trim();
+  Future _retrieveAndDecryptDataFromPrefs(
+      SharedPreferences prefs,
+      ) async {
+    final encryptedUsername = prefs.getString('username') ?? '';
+    final encryptedPassword = prefs.getString('password') ?? '';
+    final keyString = prefs.getString('key') ?? '';
+    final ivString = prefs.getString('iv') ?? '';
 
-    if (username.isNotEmpty && password.isNotEmpty) {
-      context.read<AuthProvider>().signIn(username);
-      Navigator.pop(context); // Kembali ke ProfileScreen
-    } else {
+    if (encryptedUsername.isEmpty ||
+        encryptedPassword.isEmpty ||
+        keyString.isEmpty ||
+        ivString.isEmpty) {
+      return {};
+    }
+
+    final encrypt.Key key = encrypt.Key.fromBase64(keyString);
+    final iv = encrypt.IV.fromBase64(ivString);
+    final encrypter = encrypt.Encrypter(encrypt.AES(key));
+
+    final decryptedUsername = encrypter.decrypt64(encryptedUsername, iv: iv);
+    final decryptedPassword = encrypter.decrypt64(encryptedPassword, iv: iv);
+
+    return {
+      'username': decryptedUsername,
+      'password': decryptedPassword,
+    };
+  }
+
+  void _signIn() async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String username = _usernameController.text.trim();
+      final String password = _passwordController.text.trim();
+
+      if (username.isEmpty || password.isEmpty) {
+        setState(() {
+          _errorText = 'Nama pengguna dan kata sandi harus diisi.';
+        });
+        return;
+      }
+
+      final data = await _retrieveAndDecryptDataFromPrefs(prefs);
+      if (data.isEmpty) {
+        setState(() {
+          _errorText =
+          'Pengguna belum terdaftar. Silakan daftar terlebih dahulu.';
+        });
+        return;
+      }
+
+      final decryptedUsername = data['username'];
+      final decryptedPassword = data['password'];
+
+      if (username == decryptedUsername && password == decryptedPassword) {
+        setState(() {
+          _errorText = '';
+        });
+        await prefs.setBool('isSignedIn', true);
+
+        if (!mounted) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Navigator.pushReplacementNamed(context, '/');
+        });
+      } else {
+        setState(() {
+          _errorText = 'Nama pengguna atau kata sandi salah.';
+        });
+      }
+    } catch (e) {
       setState(() {
-        _errorText = 'Nama pengguna dan kata sandi tidak boleh kosong';
+        _errorText = 'Terjadi kesalahan: $e';
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -78,7 +149,6 @@ class _SignInScreenState extends State<SignInScreen> {
                     child: const Text('Sign In'),
                   ),
                   const SizedBox(height: 10),
-                  // Tautan Navigasi ke SignUpScreen
                   RichText(
                     text: TextSpan(
                       text: 'Belum punya akun? ',

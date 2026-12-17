@@ -1,24 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:wisata_candi_virlianyjessicaputri/providers/favorite_provider.dart';
-import 'package:wisata_candi_virlianyjessicaputri/providers/auth_provider.dart';
-import 'package:wisata_candi_virlianyjessicaputri/screens/home_screen.dart';
-import 'package:wisata_candi_virlianyjessicaputri/screens/search_screen.dart';
-import 'package:wisata_candi_virlianyjessicaputri/screens/favorite_screen.dart';
-import 'package:wisata_candi_virlianyjessicaputri/screens/profile_screen.dart';
-import 'package:wisata_candi_virlianyjessicaputri/screens/sign_in_screen.dart';
-import 'package:wisata_candi_virlianyjessicaputri/screens/sign_up_screen.dart';
+import '/screens/home_screen.dart';
+import '/screens/search_screen.dart';
+import '/screens/favorite_screen.dart';
+import '/screens/profile_screen.dart';
+import '/screens/sign_in_screen.dart';
+import '/screens/sign_up_screen.dart';
 
 void main() {
-  runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => FavoriteProvider()),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-      ],
-      child: const MyApp(),
-    ),
-  );
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -27,8 +16,8 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Wisata Candi',
       debugShowCheckedModeBanner: false,
+      title: 'Wisata Candi',
       theme: ThemeData(
         appBarTheme: const AppBarTheme(
           iconTheme: IconThemeData(color: Colors.deepPurple),
@@ -44,9 +33,8 @@ class MyApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      // Mengubah tampilan awal menjadi MainScreen sesuai Slide 16
       home: const MainScreen(),
-      // Konfigurasi Routing untuk Implementasi Lanjutan (Slide 7 & Slide 30)
+      initialRoute: '/',
       routes: {
         '/homescreen': (context) => const HomeScreen(),
         '/signin': (context) => const SignInScreen(),
@@ -64,7 +52,6 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  // TODO: 1. Deklarasikan variabel (Slide 18)
   int _currentIndex = 0;
 
   final List<Widget> _children = [
@@ -77,12 +64,8 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // TODO: 2. Buat properti body berupa widget yang ditampilkan (Slide 21)
       body: _children[_currentIndex],
-
-      // TODO: 3. Buat properti bottomNavigationBar dengan nilai Theme (Slide 21)
       bottomNavigationBar: Theme(
-        // TODO: 4. Buat data dan child dari Theme (Slide 22 - 28)
         data: Theme.of(context).copyWith(
           canvasColor: Colors.deepPurple[50],
         ),

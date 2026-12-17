@@ -13,7 +13,12 @@ class ItemCard extends StatelessWidget {
     //to-do6: implementasi routing ke DetailScreen
     return InkWell(
       onTap: () {
-
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => DetailScreen(candi: candi),
+          ),
+        );
       },
       child: Card(
         //to-do2: tetapkan parameter shape, margin dan elevation dari Card

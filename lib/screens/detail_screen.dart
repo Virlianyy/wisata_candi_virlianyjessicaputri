@@ -1,64 +1,100 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:provider/provider.dart'; // Tambahkan import provider
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wisata_candi_virlianyjessicaputri/models/candi.dart';
 import 'package:wisata_candi_virlianyjessicaputri/widgets/detail_header.dart';
-import 'package:wisata_candi_virlianyjessicaputri/providers/favorite_provider.dart'; // Sesuaikan path jika perlu
 
-class DetailScreen extends StatelessWidget {
+class DetailScreen extends StatefulWidget {
   final Candi candi;
   const DetailScreen({super.key, required this.candi});
 
   @override
-  Widget build(BuildContext context) {
-    // Membaca status favorit menggunakan Provider
-    final bool isFav = context
-        .watch<FavoriteProvider>()
-        .isFavorite(candi.name);
+  State<DetailScreen> createState() => _DetailScreenState();
+}
 
+class _DetailScreenState extends State<DetailScreen> {
+  bool isFavorite = false;
+  bool isSignedIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSignInStatus();
+    _loadFavoriteStatus();
+  }
+
+  // Memeriksa status sign in (PPT 22)
+  void _checkSignInStatus() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    bool signedIn = prefs.getBool('isSignedIn') ?? false;
+    setState(() {
+      isSignedIn = signedIn;
+    });
+  }
+
+  // Memeriksa status favorit (PPT 22)
+  void _loadFavoriteStatus() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    bool favorite = prefs.getBool('favorite_${widget.candi.name}') ?? false;
+    setState(() {
+      isFavorite = favorite;
+    });
+  }
+
+  // Mengubah status favorit (PPT 22)
+  Future<void> _toggleFavorite() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    if (!isSignedIn) {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.pushReplacementNamed(context, '/signin');
+      });
+      return;
+    }
+
+    bool favoriteStatus = !isFavorite;
+    await prefs.setBool('favorite_${widget.candi.name}', favoriteStatus);
+
+    setState(() {
+      isFavorite = favoriteStatus;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      // Mencegah overflow dengan membungkus Column di dalam SingleChildScrollView
       body: SingleChildScrollView(
         child: Column(
           children: [
-            // Header / Gambar Utama & Tombol Back
-            DetailHeader(candi: candi),
-
-            // DetailInfo: Informasi Detail Candi
+            DetailHeader(candi: widget.candi),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 16),
-
-                  // 1. INFO ATAS: Nama Candi & Tombol Favorit
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        candi.name,
+                        widget.candi.name,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       IconButton(
-                        onPressed: () {
-                          // Mengubah status favorit via Provider
-                          context
-                              .read<FavoriteProvider>()
-                              .toggle(candi.name);
-                        },
+                        onPressed: _toggleFavorite,
                         icon: Icon(
-                          isFav ? Icons.favorite : Icons.favorite_border,
-                          color: isFav ? Colors.red : null,
+                          isSignedIn && isFavorite
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          color: isSignedIn && isFavorite ? Colors.red : null,
                         ),
                       ),
                     ],
                   ),
-
-                  // 2. INFO TENGAH: Lokasi, Dibangun, dan Tipe
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -71,7 +107,7 @@ class DetailScreen extends StatelessWidget {
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
-                      Text(': ${candi.location}'),
+                      Text(': ${widget.candi.location}'),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -86,7 +122,7 @@ class DetailScreen extends StatelessWidget {
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
-                      Text(': ${candi.built}'),
+                      Text(': ${widget.candi.built}'),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -101,30 +137,21 @@ class DetailScreen extends StatelessWidget {
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
-                      Text(': ${candi.type}'),
+                      Text(': ${widget.candi.type}'),
                     ],
                   ),
-
-                  // Pemisah (Divider)
                   const SizedBox(height: 16),
                   Divider(color: Colors.deepPurple.shade100),
                   const SizedBox(height: 16),
-
-                  // 3. INFO BAWAH: Deskripsi
                   const Text(
                     'Deskripsi',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
-                  Text(candi.description),
+                  Text(widget.candi.description),
                 ],
               ),
             ),
-
-            // DetailGallery: Galeri Foto Horisontal
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -133,23 +160,33 @@ class DetailScreen extends StatelessWidget {
                   Divider(color: Colors.deepPurple.shade100),
                   const Text(
                     'Galeri',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 10),
-                  // SizedBox memberi tinggi pasti untuk ListView horisontal
                   SizedBox(
                     height: 100,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
-                      itemCount: candi.imageUrls.length,
+                      itemCount: widget.candi.imageUrls.length,
                       itemBuilder: (context, index) {
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: GestureDetector(
-                            onTap: () {},
+                            onTap: () {showDialog(
+                              context: context,
+                              builder: (context) => Dialog(
+                                backgroundColor: Colors.transparent,
+                                child: InteractiveViewer(
+                                  child: CachedNetworkImage(
+                                    imageUrl: widget.candi.imageUrls[index],
+                                    fit: BoxFit.contain,
+                                    placeholder: (context, url) =>
+                                    const Center(child: CircularProgressIndicator()),
+                                    errorWidget: (context, url, error) => const Icon(Icons.error),
+                                  ),
+                                ),
+                              ),
+                            );},
                             child: Container(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(12),
@@ -161,7 +198,7 @@ class DetailScreen extends StatelessWidget {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
                                 child: CachedNetworkImage(
-                                  imageUrl: candi.imageUrls[index],
+                                  imageUrl: widget.candi.imageUrls[index],
                                   width: 120,
                                   height: 120,
                                   fit: BoxFit.cover,
@@ -183,10 +220,7 @@ class DetailScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   const Text(
                     'Tap untuk memperbesar',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.black54,
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
                   ),
                 ],
               ),
